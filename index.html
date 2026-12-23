@@ -870,7 +870,7 @@ function closeQuoteModal(){
 document.addEventListener('click', (e)=>{
   if(e.target.id === 'quoteModal') closeQuoteModal();
 });
-function submitQuoteForm(e){
+async function submitQuoteForm(e){
   e.preventDefault();
   const form = e.target;
   const isEn = document.body.classList.contains('lang-en');
@@ -899,20 +899,46 @@ function submitQuoteForm(e){
   }
   err.hidden = true;
 
-  const subject = encodeURIComponent('Forwood Quote Request from ' + name);
-  const bodyLines = [
-    'Name: ' + name,
-    'Mobile: ' + mobile,
-    'Email: ' + (email || '-'),
-    'Requirement: ' + (requirement || '-')
-  ];
-  const mailUrl = 'mailto:decoxtrading@gmail.com?subject=' + subject + '&body=' + encodeURIComponent(bodyLines.join('\n'));
-  window.location.href = mailUrl;
+  const subject = 'Forwood Quote Request from ' + name;
+  const data = {
+    Name: name,
+    Mobile: mobile,
+    Requirement: requirement || '-',
+    _subject: subject,
+    _template: 'table',
+    _honey: form._honey.value
+  };
+  if(email) data.email = email;
 
+  const btn = form.querySelector('[type=submit]');
+  btn.disabled = true;
+  btn.textContent = isEn ? 'Sending…' : 'അയക്കുന്നു…';
+
+  // Sent straight to the inbox through formsubmit.co
+  let sent = false;
+  try{
+    const res = await fetch('https://formsubmit.co/ajax/decoxtrading@gmail.com', {
+      method: 'POST',
+      headers: {'Content-Type':'application/json', 'Accept':'application/json'},
+      body: JSON.stringify(data)
+    });
+    const out = await res.json();
+    sent = res.ok && String(out.success) === 'true';
+  }catch(_){}
+
+  if(sent){
+    form.innerHTML = '<div class="quote-success">' +
+      (isEn ? 'Thank you! We have received your request and will contact you soon.' : 'നന്ദി! നിങ്ങളുടെ അഭ്യർത്ഥന ലഭിച്ചു. ഞങ്ങൾ ഉടൻ ബന്ധപ്പെടാം.') + '</div>';
+    return;
+  }
+
+  // Fallback: let the visitor send the same details from their own email
+  const body = ['Name: ' + name, 'Mobile: ' + mobile, 'Email: ' + (email || '-'), 'Requirement: ' + (requirement || '-')].join('\n');
+  const mailUrl = 'mailto:decoxtrading@gmail.com?subject=' + encodeURIComponent(subject) + '&body=' + encodeURIComponent(body);
   form.innerHTML = '<div class="quote-success">' +
-    (isEn ? 'Thanks! Your email app should now open. Press Send there to reach us.' : 'നന്ദി! നിങ്ങളുടെ ഇമെയിൽ ആപ്പ് തുറക്കും. അവിടെ Send അമർത്തുക.') +
-    '<div class="quote-alt">' + (isEn ? 'Did not open? Write to us at ' : 'തുറന്നില്ലേ? ഞങ്ങൾക്ക് എഴുതുക: ') +
-    'decoxtrading@gmail.com</div></div>';
+    (isEn ? 'Sorry, your request could not be sent.' : 'ക്ഷമിക്കണം, നിങ്ങളുടെ അഭ്യർത്ഥന അയക്കാനായില്ല.') +
+    '<div style="margin-top:16px;"><a class="btn btn-primary" href="' + mailUrl.replace(/'/g,'%27') + '">' + (isEn ? 'Send by email instead' : 'ഇമെയിൽ വഴി അയക്കുക') + '</a></div>' +
+    '<div class="quote-alt">decoxtrading@gmail.com</div></div>';
 }
 </script>
 
@@ -922,6 +948,7 @@ function submitQuoteForm(e){
     <h3 class="display"><span data-ml>ക്വോട്ട് അഭ്യർത്ഥിക്കുക</span><span data-en>Request a Quote</span></h3>
     <p class="modal-sub"><span data-ml>നിങ്ങളുടെ വിവരങ്ങൾ പൂരിപ്പിക്കുക, ഞങ്ങൾ ബന്ധപ്പെടാം.</span><span data-en>Share your details and we'll get back to you.</span></p>
     <form id="quoteForm" onsubmit="submitQuoteForm(event)">
+      <input type="text" name="_honey" tabindex="-1" autocomplete="off" aria-hidden="true" style="display:none;">
       <label>
         <span><span data-ml>പേര്</span><span data-en>Name</span> <b class="req">*</b></span>
         <input type="text" name="fullname" required autocomplete="name" data-ml-placeholder="നിങ്ങളുടെ പേര്" data-en-placeholder="Your name">
